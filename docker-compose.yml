@@ -1,0 +1,179 @@
+name: enterprise-ai-stack
+
+services:
+  # ==========================================
+  # 1. GATEWAY & REVERSE PROXY LAYER
+  # ==========================================
+  nginx-proxy-manager:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: ai-nginx-gateway
+    restart: unless-stopped
+    ports:
+      - "${HOST_HTTP_PORT:-80}:80"
+      - "${HOST_HTTPS_PORT:-443}:443"
+      - "${HOST_NPM_ADMIN_PORT:-81}:81"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - DISABLE_IPV6=true
+      - TZ=${TIMEZONE:-UTC}
+    volumes:
+      - ./data/npm/data:/data
+      - ./data/npm/letsencrypt:/etc/letsencrypt
+    networks:
+      - ai-network
+
+  dnsmasq:
+    image: jpillora/dnsmasq:latest
+    container_name: ai-dns-resolver
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-127.0.0.1}:53:53/tcp"
+      - "${BIND_IP:-127.0.0.1}:53:53/udp"
+    volumes:
+      - ./config/dnsmasq/dnsmasq.conf:/etc/dnsmasq.conf
+    cap_add:
+      - NET_ADMIN
+    networks:
+      - ai-network
+
+  # ==========================================
+  # 2. FRONTEND WORKSPACE & AUTONOMOUS AGENT
+  # ==========================================
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: ai-open-webui
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    ports:
+      - "127.0.0.1:${WEBUI_PORT:-3008}:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY:-super-secret-key-change-me}
+      - RAG_WEBSOCK_CLIENT_URL=ws://browserless:3000
+      - WHISPER_SERVER_URL=http://whisper-stt:8000/v1
+    volumes:
+      - ./data/webui:/app/backend/data
+    networks:
+      - ai-network
+
+  hermes-agent:
+    image: hermes-agent:latest
+    container_name: ai-hermes-agent
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HERMES_PORT:-3009}:9119"
+    environment:
+      - OPENAI_API_BASE=http://omniroute:20128/v1
+      - TZ=${TIMEZONE:-UTC}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./data/hermes:/app/data
+    networks:
+      - ai-network
+
+  # ==========================================
+  # 3. MULTI-LLM GATEWAY & INFERENCE CLUSTER
+  # ==========================================
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ai-ollama-engine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    environment:
+      - OLLAMA_MODELS=/root/.ollama/models
+    volumes:
+      - ./data/ollama:/root/.ollama
+    networks:
+      - ai-network
+
+  omniroute:
+    image: ghcr.io/diegosouzapw/omniroute:latest
+    container_name: ai-omniroute-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OMNIROUTE_PORT:-20128}:20128"
+    environment:
+      - NODE_ENV=production
+      - PORT=20128
+    volumes:
+      - ./data/omniroute:/app/data
+    networks:
+      - ai-network
+
+  # ==========================================
+  # 4. COMPUTE, ANALYTICS & VOICE WORKERS
+  # ==========================================
+  jupyter-analytics:
+    image: jupyter/base-notebook:latest
+    container_name: ai-jupyter-analytics
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${JUPYTER_PORT:-8888}:8888"
+    environment:
+      - JUPYTER_ENABLE_LAB=yes
+      - JUPYTER_TOKEN=${JUPYTER_TOKEN:-analytics-secret-token}
+    volumes:
+      - ./data/jupyter:/home/jovyan/work
+    networks:
+      - ai-network
+
+  whisper-stt:
+    image: fedirz/faster-whisper-server:latest-cpu
+    container_name: ai-whisper-stt
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WHISPER_PORT:-8000}:8000"
+    environment:
+      - WHISPER_MODEL=small
+    networks:
+      - ai-network
+
+  browserless:
+    image: browserless/chrome:latest
+    container_name: ai-browserless-scraper
+    restart: unless-stopped
+    shm_size: '2gb'
+    ports:
+      - "127.0.0.1:${BROWSERLESS_PORT:-3000}:3000"
+    environment:
+      - CONNECTION_TIMEOUT=-1
+      - MAX_CONCURRENT_SESSIONS=5
+    networks:
+      - ai-network
+
+  filebrowser:
+    image: filebrowser/filebrowser:latest
+    container_name: ai-filebrowser
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FILEBROWSER_PORT:-8082}:80"
+    volumes:
+      - .:/srv
+      - ./data/filebrowser/database.db:/database.db
+    networks:
+      - ai-network
+
+  # ==========================================
+  # 5. MAINTENANCE & MONITORING LAYER
+  # ==========================================
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: ai-watchtower-autoupdate
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - TZ=${TIMEZONE:-UTC}
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_SCHEDULE=0 0 4 * * *
+      - WATCHTOWER_ROLLING_RESTART=true
+
+networks:
+  ai-network:
+    driver: bridge
+    name: ai-infrastructure-net
