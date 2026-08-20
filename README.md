@@ -117,6 +117,8 @@ browserless              browserless/chrome:latest                  Up (healthy)
 
 ---
 
-## 👨💻 Architect & Implementation
-- **Systems Architect:** Dmitry Strizhak
-- **Specialization:** High-Performance AI Infrastructure, Autonomous Agent Systems & DevOps Orchestration
+## 👨💻 Architect & Contact
+
+- **Lead Systems Architect:** Dmitry Strizhak
+- **Specialization:** High-Performance Local AI Infrastructure, Autonomous Agent Systems & DevOps Engineering
+- **Contact & Business Inquiries:** [`tech1.ai.solutions@gmail.com`](mailto:tech1.ai.solutions@gmail.com)
