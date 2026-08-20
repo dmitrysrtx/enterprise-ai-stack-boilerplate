@@ -1,0 +1,11 @@
+# Environment files
+.env
+
+# Docker data directory
+data/
+
+# Temporary frame directories & intermediate video clips
+docs/*_frames/
+docs/intro_*.mp4
+docs/trimmed*.mp4
+docs/final-demo.mp4
