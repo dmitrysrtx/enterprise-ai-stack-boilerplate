@@ -61,9 +61,11 @@ services:
       - ai-network
 
   hermes-agent:
-    image: hermes-agent:latest
+    build: https://github.com/dmitrysrtx/hermes-agent.git#main
     container_name: ai-hermes-agent
     restart: unless-stopped
+    env_file:
+      - .env
     ports:
       - "127.0.0.1:${HERMES_PORT:-3009}:9119"
     environment:
