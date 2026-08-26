@@ -61,7 +61,7 @@ services:
       - ai-network
 
   hermes-agent:
-    build: https://github.com/dmitrysrtx/hermes-agent.git#main
+    image: ghcr.io/nousresearch/hermes-agent:latest
     container_name: ai-hermes-agent
     restart: unless-stopped
     env_file:
